@@ -60,11 +60,7 @@ function createParticleAtTarget(target: Point): Particle {
 
 function getIconTargets(theme: Theme) {
   return getTextTargets(THEME_ICONS[theme], ICON_SIZE, ICON_SIZE, {
-    density: {
-      inkPixelsPerParticle: theme === "light" ? 0.9 : 1,
-      maximumCount: theme === "light" ? 600 : 350,
-      minimumCount: theme === "light" ? 350 : 100,
-    },
+    spacing: 3,
     fontSize: theme === "light" ? 46 : 44,
     fontWeight: "760",
     variant: "icon",
@@ -160,7 +156,8 @@ export default function ParticleThemeToggle() {
       wave.style.backgroundColor = getThemeBackground(nextTheme);
       const viewport = document.createElement("div");
       viewport.style.position = "absolute";
-      viewport.style.width = `${window.innerWidth}px`;
+      // Match the live page's width, excluding the scrollbar.
+      viewport.style.width = `${root.clientWidth}px`;
       viewport.style.height = `${window.innerHeight}px`;
       wave.append(viewport);
 
@@ -376,7 +373,7 @@ export default function ParticleThemeToggle() {
       particleContext.fillStyle = gradient;
 
       for (const particle of particles) {
-        const radius = 0.82 * particle.scale;
+        const radius = 1.05 * particle.scale;
 
         if (particle.opacity <= 0.02 || radius <= 0.05) {
           continue;

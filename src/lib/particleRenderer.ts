@@ -26,19 +26,30 @@ attribute float aSize;
 attribute float aAlpha;
 
 uniform vec2 uResolution;
+uniform vec2 uFramebufferSize;
 uniform float uPixelRatio;
 uniform vec2 uGradientStart;
 uniform vec2 uGradientEnd;
 uniform vec3 uAccent;
 uniform vec3 uText;
 
-varying vec3 vColor;
-varying float vAlpha;
+varying mediump vec3 vColor;
+varying mediump float vAlpha;
+varying mediump float vRadius;
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+varying highp vec2 vCenter;
+#else
+varying mediump vec2 vCenter;
+#endif
 
 void main() {
-  vec2 clip = (aPosition / uResolution) * 2.0 - 1.0;
-  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
-  gl_PointSize = aSize * uPixelRatio;
+  vec2 position = aPosition / uResolution;
+  position.y = 1.0 - position.y;
+  gl_Position = vec4(position * 2.0 - 1.0, 0.0, 1.0);
+  vCenter = position * uFramebufferSize;
+  vRadius = aSize * uPixelRatio;
+  // Leave room for the soft edge and for WebGL's point rasterization.
+  gl_PointSize = ceil(vRadius * 2.0 + 2.0);
 
   vec2 axis = uGradientEnd - uGradientStart;
   float lengthSquared = max(dot(axis, axis), 0.0001);
@@ -53,17 +64,22 @@ void main() {
 `;
 
 const FRAGMENT_SHADER = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+varying highp vec2 vCenter;
+#else
 precision mediump float;
+varying mediump vec2 vCenter;
+#endif
 
-varying vec3 vColor;
-varying float vAlpha;
+varying mediump vec3 vColor;
+varying mediump float vAlpha;
+varying mediump float vRadius;
 
 void main() {
-  vec2 offset = gl_PointCoord - vec2(0.5);
-  float distance = length(offset);
-  // Antialiased circular sprite with a fixed soft edge (no derivatives,
-  // so this compiles on every WebGL1 implementation).
-  float mask = 1.0 - smoothstep(0.42, 0.5, distance);
+  // Use the subpixel center and smooth the circle over one framebuffer pixel.
+  float distance = length(gl_FragCoord.xy - vCenter);
+  float mask = 1.0 - smoothstep(vRadius - 0.5, vRadius + 0.5, distance);
 
   if (mask <= 0.0) {
     discard;
@@ -101,12 +117,10 @@ export function createParticleRenderer(
   const glOrNull = (canvas.getContext("webgl", {
     alpha: true,
     antialias: true,
-    premultipliedAlpha: false,
   }) ||
     canvas.getContext("experimental-webgl", {
       alpha: true,
       antialias: true,
-      premultipliedAlpha: false,
     })) as WebGLRenderingContext | null;
 
   if (!glOrNull) {
@@ -144,13 +158,14 @@ export function createParticleRenderer(
   const aSize = gl.getAttribLocation(program, "aSize");
   const aAlpha = gl.getAttribLocation(program, "aAlpha");
   const uResolution = gl.getUniformLocation(program, "uResolution");
+  const uFramebufferSize = gl.getUniformLocation(program, "uFramebufferSize");
   const uPixelRatio = gl.getUniformLocation(program, "uPixelRatio");
   const uGradientStart = gl.getUniformLocation(program, "uGradientStart");
   const uGradientEnd = gl.getUniformLocation(program, "uGradientEnd");
   const uAccent = gl.getUniformLocation(program, "uAccent");
   const uText = gl.getUniformLocation(program, "uText");
 
-  // Interleaved layout per particle: x, y, size, alpha.
+  // Interleaved layout per particle: x, y, radius, alpha.
   const STRIDE = 4;
   let vertexData = new Float32Array(0);
   let cssWidth = 1;
@@ -160,7 +175,12 @@ export function createParticleRenderer(
   gl.clearColor(0, 0, 0, 0);
   gl.disable(gl.DEPTH_TEST);
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.blendFuncSeparate(
+    gl.SRC_ALPHA,
+    gl.ONE_MINUS_SRC_ALPHA,
+    gl.ONE,
+    gl.ONE_MINUS_SRC_ALPHA,
+  );
 
   function resize(
     nextCssWidth: number,
@@ -197,8 +217,7 @@ export function createParticleRenderer(
       const offset = count * STRIDE;
       vertexData[offset] = particle.x - options.scrollX;
       vertexData[offset + 1] = particle.y - options.scrollY;
-      // Diameter in CSS pixels.
-      vertexData[offset + 2] = particleRadius * 2;
+      vertexData[offset + 2] = particleRadius;
       vertexData[offset + 3] = 0.94 * particle.opacity;
       count += 1;
     }
@@ -240,6 +259,7 @@ export function createParticleRenderer(
     );
 
     gl.uniform2f(uResolution, cssWidth, cssHeight);
+    gl.uniform2f(uFramebufferSize, canvas.width, canvas.height);
     gl.uniform1f(uPixelRatio, pixelRatio);
     gl.uniform2f(
       uGradientStart,

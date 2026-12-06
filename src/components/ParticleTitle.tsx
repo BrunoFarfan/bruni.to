@@ -45,7 +45,7 @@ const MORPH_SEQUENCE_DURATION = 1000;
 const PAGE_REVEAL_DELAY = MORPH_SEQUENCE_DURATION + 500;
 const PARTICLE_INTERACTION_HINT_INITIAL_DELAY = 3000;
 const PARTICLE_INTERACTION_HINT_FOLLOWUP_DELAY = 3000;
-const PARTICLE_INTERACTION_SWEEP_DURATION = 1150;
+const PARTICLE_INTERACTION_SWEEP_DURATION = 1400;
 const PARTICLE_INTERACTION_ORBIT_DURATION = 1900;
 
 function getCircleSpawn(width: number, height: number): Particle {
@@ -144,6 +144,7 @@ export default function ParticleTitle({
     let width = 1;
     let height = 1;
     let pixelRatio = 1;
+    const getDotSpacing = () => (width < 520 ? 2.4 : 3.2);
     let particles: Particle[] = [];
     let domainTargets: Point[] = [];
     let heroTargets: Point[] = [];
@@ -256,9 +257,11 @@ export default function ParticleTitle({
               fontSize,
               fontWeight,
               lineHeight,
+              spacing: getDotSpacing(),
               variant: "section",
             })
           : getTextTargets(target.text, cacheWidth, cacheHeight, {
+              spacing: getDotSpacing(),
               variant: "hero",
             });
 
@@ -893,7 +896,10 @@ export default function ParticleTitle({
 
       if (domainTargets.length === 0) {
         domainTargets = offsetTargets(
-          getTextTargets(introText, width, height, { variant: "hero" }),
+          getTextTargets(introText, width, height, {
+            spacing: getDotSpacing(),
+            variant: "hero",
+          }),
           window.scrollX,
           window.scrollY,
         );
@@ -903,6 +909,7 @@ export default function ParticleTitle({
 
       if (heroTargets.length === 0) {
         heroTargets = getTextTargets(heroText, width, height, {
+          spacing: getDotSpacing(),
           variant: "hero",
         });
       }
@@ -944,12 +951,11 @@ export default function ParticleTitle({
 
     function draw() {
       const scroll = getScrollOffset();
-      const radius = width < 520 ? 1.35 : 1.65;
 
       const options = {
         scrollX: scroll.x,
         scrollY: scroll.y,
-        baseRadius: radius,
+        baseRadius: getDotSpacing() * 0.45,
         text: parseColor(readThemeColor("--color-text", "#241f1b")),
         accent: parseColor(readThemeColor("--color-accent-strong", "#343aa5")),
         gradientStart: { x: width * 0.16, y: height * 0.28 },
@@ -1014,7 +1020,8 @@ export default function ParticleTitle({
         }
       }
 
-      for (const particle of particles) {
+      for (let index = 0; index < particles.length; index += 1) {
+        const particle = particles[index];
         const dx = particle.tx - particle.x;
         const dy = particle.ty - particle.y;
         let nextVx = particle.vx + dx * spring;
@@ -1029,9 +1036,14 @@ export default function ParticleTitle({
           if (pointerDistance > 0.001 && pointerDistance < repulsionRadius) {
             const falloff = 1 - pointerDistance / repulsionRadius;
             const force = falloff * falloff * POINTER_REPULSION_FORCE;
+            const directionX = pointerDx / pointerDistance;
+            const directionY = pointerDy / pointerDistance;
+            // A sideways push breaks up rows aligned with the sweep.
+            const side = index % 2 === 0 ? -1 : 1;
+            const deflection = side * (0.18 + (index % 7) * 0.04);
 
-            nextVx += (pointerDx / pointerDistance) * force;
-            nextVy += (pointerDy / pointerDistance) * force;
+            nextVx += (directionX - directionY * deflection) * force;
+            nextVy += (directionY + directionX * deflection) * force;
             wasRepelled = true;
             hasPointerMotion = true;
           }
