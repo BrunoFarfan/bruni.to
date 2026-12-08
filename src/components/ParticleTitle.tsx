@@ -7,7 +7,7 @@ import {
   offsetTargets,
   reconcileParticlesToTargets,
 } from "../lib/particles";
-import { type RGB, createParticleRenderer } from "../lib/particleRenderer";
+import { createParticleRenderer } from "../lib/particleRenderer";
 
 type Props = {
   introText: string;
@@ -24,13 +24,6 @@ type MotionState =
   | "domain-settled"
   | "forming-hero"
   | "page-ready";
-
-type PageTitleTarget = {
-  element: HTMLElement;
-  id: string;
-  text: string;
-  variant: "hero" | "section";
-};
 
 type InteractionHintPattern = "sweep" | "orbit";
 
@@ -86,15 +79,6 @@ function getPageCircleSpawn(width: number, height: number) {
   return particle;
 }
 
-function isVisible(rect: DOMRect) {
-  return rect.bottom > 0 && rect.top < window.innerHeight;
-}
-
-function parsePixels(value: string, fallback: number) {
-  const parsed = Number.parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
 export default function ParticleTitle({
   introText,
   heroText,
@@ -133,8 +117,13 @@ export default function ParticleTitle({
     const particleCanvas = canvas;
     const particleHost = host;
     const particleRenderer = renderer;
+    const pageTitleElements = [
+      particleHost,
+      ...document.querySelectorAll<HTMLElement>(
+        ".particle-section-title[data-particle-title]",
+      ),
+    ];
     const targetCache = new Map<string, Point[]>();
-    const colorCache = new Map<string, RGB>();
 
     document.documentElement.dataset.homeReveal = "intro";
     document.documentElement.dataset.particlePage = "enhanced";
@@ -143,13 +132,12 @@ export default function ParticleTitle({
     let animationFrame = 0;
     let width = 1;
     let height = 1;
-    let pixelRatio = 1;
     const getDotSpacing = () => (width < 520 ? 2.4 : 3.2);
     let particles: Particle[] = [];
     let domainTargets: Point[] = [];
     let heroTargets: Point[] = [];
-    let activePageTargetId = "hero";
-    let isPageTargetSettled = false;
+    let activePageTitle = particleHost;
+    let isPageTitleSettled = false;
     let state: MotionState = "forming-domain";
     let heroMorphTimer = 0;
     let pageRevealTimer = 0;
@@ -184,104 +172,99 @@ export default function ParticleTitle({
     };
     const heroSequence =
       morphSteps && morphSteps.length > 0 ? morphSteps : [introText, heroText];
-    const colorParser = document.createElement("canvas");
-    colorParser.width = 1;
-    colorParser.height = 1;
-    const colorParserContext = colorParser.getContext("2d", {
-      willReadFrequently: true,
-    });
+    let textColor = getTextColor();
 
-    function readThemeColor(name: string, fallback: string) {
-      return (
-        getComputedStyle(document.documentElement)
-          .getPropertyValue(name)
-          .trim() || fallback
-      );
+    function getTextColor() {
+      return getComputedStyle(document.documentElement)
+        .getPropertyValue("--color-text")
+        .trim();
     }
 
-    function getPageTargets(): PageTitleTarget[] {
-      const sectionTargets = Array.from(
-        document.querySelectorAll<HTMLElement>("[data-particle-title]"),
-      ).map((element, index) => ({
-        element,
-        id: element.id || `section-${index}`,
-        text: element.dataset.particleTitle || element.textContent || "",
-        variant: "section" as const,
-      }));
-
-      return [
-        {
-          element: particleHost,
-          id: "hero",
-          text: heroText,
-          variant: "hero",
-        },
-        ...sectionTargets,
-      ];
-    }
-
-    function getLocalTargetsForElement(target: PageTitleTarget) {
-      const rect = target.element.getBoundingClientRect();
-      const computedStyle = getComputedStyle(target.element);
+    function getTargetsForHero(text: string) {
+      const rect = particleHost.getBoundingClientRect();
       const cacheWidth = Math.max(1, Math.round(rect.width));
       const cacheHeight = Math.max(1, Math.round(rect.height));
-      const fontSize = parsePixels(
-        computedStyle.fontSize,
-        target.variant === "hero" ? 118 : 96,
-      );
-      const lineHeight = parsePixels(computedStyle.lineHeight, fontSize * 1.02);
-      const fontWeight =
-        computedStyle.fontWeight === "normal"
-          ? "780"
-          : computedStyle.fontWeight;
-      const cacheKey = [
-        target.id,
-        target.text,
-        cacheWidth,
-        cacheHeight,
-        fontSize,
-        lineHeight,
-        fontWeight,
-        target.variant,
-      ].join(":");
-      const cachedTargets = targetCache.get(cacheKey);
+      const cacheKey = `${text}:${cacheWidth}:${cacheHeight}`;
+      let localTargets = targetCache.get(cacheKey);
 
-      if (cachedTargets) {
-        return cachedTargets;
+      if (!localTargets) {
+        localTargets = getTextTargets(text, cacheWidth, cacheHeight, {
+          spacing: getDotSpacing(),
+        });
+        targetCache.set(cacheKey, localTargets);
       }
 
-      const localTargets =
-        target.variant === "section"
-          ? getTextTargets(target.text, cacheWidth, cacheHeight, {
-              align: "left",
-              fontSize,
-              fontWeight,
-              lineHeight,
-              spacing: getDotSpacing(),
-              variant: "section",
-            })
-          : getTextTargets(target.text, cacheWidth, cacheHeight, {
-              spacing: getDotSpacing(),
-              variant: "hero",
-            });
-
-      targetCache.set(cacheKey, localTargets);
-      return localTargets;
-    }
-
-    function getTargetsForElement(target: PageTitleTarget) {
-      const rect = target.element.getBoundingClientRect();
       const scroll = getScrollOffset();
       const heroOffsetY =
-        target.id === "hero" && target.variant === "hero" && width > 560
-          ? Math.min(34, Math.max(22, height * 0.032))
-          : 0;
+        width > 560 ? Math.min(34, Math.max(22, height * 0.032)) : 0;
 
       return offsetTargets(
-        getLocalTargetsForElement(target),
+        localTargets,
         rect.left + scroll.x,
         rect.top + scroll.y + heroOffsetY,
       );
+    }
+
+    function getTargetsForSectionTitle(element: HTMLElement) {
+      const rect = element.getBoundingClientRect();
+      const width = Math.max(1, Math.round(rect.width));
+      const height = Math.max(1, Math.round(rect.height));
+      const text = element.dataset.particleTitle || element.textContent || "";
+      const style = getComputedStyle(element);
+      const fontSize = Number.parseFloat(style.fontSize);
+      const lineHeight = Number.parseFloat(style.lineHeight) || fontSize * 1.02;
+      const cacheKey = [
+        "section",
+        text,
+        width,
+        height,
+        style.fontFamily,
+        style.fontWeight,
+        fontSize,
+        lineHeight,
+      ].join(":");
+      let localTargets = targetCache.get(cacheKey);
+
+      if (!localTargets) {
+        localTargets = getTextTargets(text, width, height, {
+          align: "left",
+          fontFamily: style.fontFamily,
+          fontSize,
+          fontWeight: style.fontWeight,
+          lineHeight,
+          spacing: getDotSpacing(),
+        });
+        targetCache.set(cacheKey, localTargets);
+      }
+
+      const scroll = getScrollOffset();
+      return offsetTargets(
+        localTargets,
+        rect.left + scroll.x,
+        rect.top + scroll.y,
+      );
+    }
+
+    function choosePageTitle() {
+      const activationLine = width < 560 ? height * 0.72 : height;
+      let nextTitle = activePageTitle;
+      let nextTop = Number.NEGATIVE_INFINITY;
+
+      for (const element of pageTitleElements) {
+        const { top, bottom } = element.getBoundingClientRect();
+
+        if (
+          bottom > 0 &&
+          top < height &&
+          top <= activationLine &&
+          top >= nextTop
+        ) {
+          nextTitle = element;
+          nextTop = top;
+        }
+      }
+
+      return nextTitle;
     }
 
     function moveOffscreenParticlesToViewportEdges() {
@@ -292,15 +275,14 @@ export default function ParticleTitle({
       const bottom = scroll.y + height;
       const edgeInset = 2;
 
-      particles.forEach((particle) => {
-        const isInView =
+      for (const particle of particles) {
+        if (
           particle.x >= left &&
           particle.x <= right &&
           particle.y >= top &&
-          particle.y <= bottom;
-
-        if (isInView) {
-          return;
+          particle.y <= bottom
+        ) {
+          continue;
         }
 
         particle.x = Math.min(
@@ -313,44 +295,7 @@ export default function ParticleTitle({
         );
         particle.vx = 0;
         particle.vy = 0;
-      });
-    }
-
-    function choosePageTarget() {
-      const pageTargets = getPageTargets();
-      const visibleTargets = pageTargets
-        .map((target) => ({
-          rect: target.element.getBoundingClientRect(),
-          target,
-        }))
-        .filter(({ rect }) => isVisible(rect));
-
-      if (width < 560) {
-        const activationLine = height * 0.72;
-        const activatedTargets = visibleTargets.filter(
-          ({ rect }) => rect.top <= activationLine,
-        );
-
-        if (activatedTargets.length > 0) {
-          activatedTargets.sort((a, b) => a.rect.top - b.rect.top);
-          return activatedTargets[activatedTargets.length - 1].target;
-        }
-
-        return (
-          pageTargets.find((target) => target.id === activePageTargetId) ??
-          pageTargets[0]
-        );
       }
-
-      if (visibleTargets.length > 0) {
-        visibleTargets.sort((a, b) => a.rect.top - b.rect.top);
-        return visibleTargets[visibleTargets.length - 1].target;
-      }
-
-      return (
-        pageTargets.find((target) => target.id === activePageTargetId) ??
-        pageTargets[0]
-      );
     }
 
     function retargetToPageTitle({ force = false } = {}) {
@@ -358,37 +303,23 @@ export default function ParticleTitle({
         return;
       }
 
-      const nextTarget = choosePageTarget();
-      const isSameTarget = nextTarget.id === activePageTargetId;
-      const nextLocalTargets = getLocalTargetsForElement(nextTarget);
+      const nextTitle = choosePageTitle();
 
-      if (nextLocalTargets.length === 0) {
+      if (nextTitle === activePageTitle && !force) {
         return;
       }
 
-      const nextRect = nextTarget.element.getBoundingClientRect();
-      const scroll = getScrollOffset();
-      const nextTargets = offsetTargets(
-        nextLocalTargets,
-        nextRect.left + scroll.x,
-        nextRect.top + scroll.y,
-      );
+      const targets =
+        nextTitle === particleHost
+          ? heroTargets
+          : getTargetsForSectionTitle(nextTitle);
 
-      if (nextTargets.length === 0) {
+      if (targets.length === 0) {
         return;
       }
 
-      if (isSameTarget && !force) {
-        if (!isPageTargetSettled) {
-          return;
-        }
-
-        draw();
-        return;
-      }
-
-      activePageTargetId = nextTarget.id;
-      isPageTargetSettled = false;
+      activePageTitle = nextTitle;
+      isPageTitleSettled = force;
       settledFrames = 0;
       stopInteractionHint();
 
@@ -396,30 +327,26 @@ export default function ParticleTitle({
         moveOffscreenParticlesToViewportEdges();
       }
 
-      reconcileParticlesToTargets(particles, nextTargets, {
-        force,
-        shuffle: true,
-      });
+      reconcileParticlesToTargets(particles, targets, { force, shuffle: true });
 
       if (force) {
-        isPageTargetSettled = true;
         scheduleInteractionHint();
       }
 
       scheduleTick();
     }
 
-    function lockCurrentPageTarget() {
+    function lockPageTitle() {
       if (
         state !== "page-ready" ||
-        isPageTargetSettled ||
+        isPageTitleSettled ||
         particles.some((particle) => particle.mode !== "active")
       ) {
         return;
       }
 
       lockParticlesToTargets(particles);
-      isPageTargetSettled = true;
+      isPageTitleSettled = true;
       scheduleInteractionHint();
     }
 
@@ -532,7 +459,7 @@ export default function ParticleTitle({
         interactionHint.canceled ||
         !interactionHint.nextPattern ||
         state !== "page-ready" ||
-        !isPageTargetSettled
+        !isPageTitleSettled
       ) {
         return;
       }
@@ -574,7 +501,7 @@ export default function ParticleTitle({
         interactionHint.canceled ||
         !interactionHint.nextPattern ||
         state !== "page-ready" ||
-        !isPageTargetSettled
+        !isPageTitleSettled
       ) {
         return;
       }
@@ -593,12 +520,7 @@ export default function ParticleTitle({
         return heroTargets;
       }
 
-      return getTargetsForElement({
-        element: particleHost,
-        id: "hero",
-        text,
-        variant: "hero",
-      });
+      return getTargetsForHero(text);
     }
 
     function scheduleHeroMorph() {
@@ -665,12 +587,9 @@ export default function ParticleTitle({
       }
 
       state = "page-ready";
-      activePageTargetId = "hero";
-      isPageTargetSettled = false;
+      isPageTitleSettled = false;
       settledFrames = 0;
       document.documentElement.dataset.homeReveal = "ready";
-      // Animate to whatever title is now in view (e.g. the user scrolled to
-      // Work during the intro) instead of teleporting onto it.
       retargetToPageTitle();
       scheduleTick();
     }
@@ -685,7 +604,7 @@ export default function ParticleTitle({
 
       retargetToPageTitle();
 
-      if (state === "page-ready" && isPageTargetSettled) {
+      if (state === "page-ready" && isPageTitleSettled) {
         draw();
         scheduleInteractionHint();
       }
@@ -823,39 +742,25 @@ export default function ParticleTitle({
       clearPointer();
     }
 
-    function parseColor(value: string): RGB {
-      const cached = colorCache.get(value);
-
-      if (cached) {
-        return cached;
-      }
-
-      let rgb: RGB = [0.14, 0.12, 0.1];
-
-      if (colorParserContext) {
-        colorParserContext.clearRect(0, 0, 1, 1);
-        colorParserContext.fillStyle = "#000";
-        colorParserContext.fillStyle = value;
-        colorParserContext.fillRect(0, 0, 1, 1);
-        const [r, g, b] = colorParserContext.getImageData(0, 0, 1, 1).data;
-        rgb = [r / 255, g / 255, b / 255];
-      }
-
-      colorCache.set(value, rgb);
-      return rgb;
-    }
-
     function handleThemeChange(event: Event) {
       const duration =
         (event as CustomEvent<{ duration?: number }>).detail?.duration ?? 0;
 
       themeColorTransitionUntil = window.performance.now() + duration;
-      colorCache.clear();
+      textColor = getTextColor();
       if (particles.length > 0) {
         draw();
       }
       if (duration > 0) {
         scheduleTick();
+      }
+    }
+
+    function refreshSectionFontTargets() {
+      targetCache.clear();
+
+      if (activePageTitle !== particleHost) {
+        retargetToPageTitle({ force: true });
       }
     }
 
@@ -866,51 +771,29 @@ export default function ParticleTitle({
 
       width = window.innerWidth;
       height = window.innerHeight;
-      pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
       targetCache.clear();
 
-      particleCanvas.width = Math.floor(width * pixelRatio);
-      particleCanvas.height = Math.floor(height * pixelRatio);
       particleCanvas.style.width = `${width}px`;
       particleCanvas.style.height = `${height}px`;
-      particleRenderer.resize(width, height, pixelRatio);
+      particleRenderer.resize(width, height);
 
-      const heroTarget: PageTitleTarget = {
-        element: particleHost,
-        id: "hero",
-        text: heroText,
-        variant: "hero",
-      };
-
-      // Form the intro word at the hero's host position (same size/spot the
-      // morph sequence lands on) instead of the center of the viewport, so it
-      // never floats below the final landing position.
-      const introTarget: PageTitleTarget = {
-        element: particleHost,
-        id: "hero",
-        text: introText,
-        variant: "hero",
-      };
-
-      domainTargets = getTargetsForElement(introTarget);
+      domainTargets = getTargetsForHero(introText);
 
       if (domainTargets.length === 0) {
         domainTargets = offsetTargets(
           getTextTargets(introText, width, height, {
             spacing: getDotSpacing(),
-            variant: "hero",
           }),
           window.scrollX,
           window.scrollY,
         );
       }
 
-      heroTargets = getTargetsForElement(heroTarget);
+      heroTargets = getTargetsForHero(heroText);
 
       if (heroTargets.length === 0) {
         heroTargets = getTextTargets(heroText, width, height, {
           spacing: getDotSpacing(),
-          variant: "hero",
         });
       }
 
@@ -931,7 +814,6 @@ export default function ParticleTitle({
 
       if (state === "page-ready") {
         retargetToPageTitle({ force: true });
-        draw();
         return;
       }
 
@@ -956,10 +838,7 @@ export default function ParticleTitle({
         scrollX: scroll.x,
         scrollY: scroll.y,
         baseRadius: getDotSpacing() * 0.45,
-        text: parseColor(readThemeColor("--color-text", "#241f1b")),
-        accent: parseColor(readThemeColor("--color-accent-strong", "#343aa5")),
-        gradientStart: { x: width * 0.16, y: height * 0.28 },
-        gradientEnd: { x: width * 0.84, y: height * 0.76 },
+        color: textColor,
       };
       particleRenderer.draw(particles, options);
       window.dispatchEvent(
@@ -1069,11 +948,7 @@ export default function ParticleTitle({
           particle.vy = 0;
         }
 
-        if (particle.mode === "born") {
-          particle.opacity = 1;
-          particle.scale = 1;
-          particle.mode = "active";
-        } else if (particle.mode === "retiring") {
+        if (particle.mode === "retiring") {
           if (isSettled) {
             particle.opacity = 0;
             particle.scale = 0;
@@ -1115,7 +990,7 @@ export default function ParticleTitle({
           state = "domain-settled";
           settledFrames = 0;
         } else if (state === "page-ready") {
-          lockCurrentPageTarget();
+          lockPageTitle();
           settledFrames = 0;
         }
       }
@@ -1125,8 +1000,8 @@ export default function ParticleTitle({
       const needsStateTransition =
         (state === "forming-domain" || state === "forming-hero") &&
         settledFrames <= 12;
-      const needsPageLock =
-        state === "page-ready" && !isPageTargetSettled && settledFrames <= 12;
+      const needsPageTitleLock =
+        state === "page-ready" && !isPageTitleSettled && settledFrames <= 12;
       const needsPointerReturn =
         state === "domain-settled" && (hasPointerMotion || settledRatio < 1);
       const needsInteractionHint = interactionHint.active;
@@ -1138,7 +1013,7 @@ export default function ParticleTitle({
         needsPointerReturn ||
         (state !== "domain-settled" &&
           (needsStateTransition ||
-            needsPageLock ||
+            needsPageTitleLock ||
             needsInteractionHint ||
             hasLifecycleMotion ||
             hasPointerMotion ||
@@ -1168,6 +1043,7 @@ export default function ParticleTitle({
     window.addEventListener("pointerleave", clearPointer);
     window.addEventListener("blur", clearPointer);
     window.addEventListener("particle-theme-change", handleThemeChange);
+    document.fonts.addEventListener("loadingdone", refreshSectionFontTargets);
 
     return () => {
       window.cancelAnimationFrame(animationFrame);
@@ -1190,6 +1066,10 @@ export default function ParticleTitle({
       window.removeEventListener("pointerleave", clearPointer);
       window.removeEventListener("blur", clearPointer);
       window.removeEventListener("particle-theme-change", handleThemeChange);
+      document.fonts.removeEventListener(
+        "loadingdone",
+        refreshSectionFontTargets,
+      );
       particleRenderer.dispose();
     };
   }, [heroText, introText, morphSteps]);

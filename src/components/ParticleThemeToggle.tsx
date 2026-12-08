@@ -2,6 +2,7 @@ import { createElement, useEffect, useRef, useState } from "react";
 import {
   type Particle,
   type Point,
+  getParticlePixelRatio,
   getTextTargets,
   lockParticlesToTargets,
   reconcileParticlesToTargets,
@@ -9,7 +10,6 @@ import {
 import {
   createParticleRenderer,
   type ParticleDrawOptions,
-  type RGB,
 } from "../lib/particleRenderer";
 
 type Theme = "light" | "dark";
@@ -29,10 +29,6 @@ function getCurrentTheme(): Theme {
 
 function getThemeTarget(theme: Theme) {
   return theme === "light" ? "dark" : "light";
-}
-
-function getThemeBackground(theme: Theme) {
-  return theme === "dark" ? "#18130f" : "#f5f1eb";
 }
 
 function getWaveRadius(x: number, y: number) {
@@ -63,7 +59,6 @@ function getIconTargets(theme: Theme) {
     spacing: 3,
     fontSize: theme === "light" ? 46 : 44,
     fontWeight: "760",
-    variant: "icon",
   });
 }
 
@@ -95,7 +90,6 @@ export default function ParticleThemeToggle() {
     let particles: Particle[] = [];
     let activeTheme = getCurrentTheme();
     let settledFrames = 0;
-    let themeColorTransitionUntil = 0;
     let activeWave: HTMLDivElement | null = null;
     let waveFrame = 0;
     let clearWaveListeners = () => {};
@@ -124,16 +118,11 @@ export default function ParticleThemeToggle() {
       return targets;
     }
 
-    function applyTheme(nextTheme: Theme, transitionDuration = 0) {
+    function applyTheme(nextTheme: Theme) {
       activeTheme = nextTheme;
-      themeColorTransitionUntil = window.performance.now() + transitionDuration;
       document.documentElement.dataset.theme = nextTheme;
       window.localStorage.setItem("theme", nextTheme);
-      window.dispatchEvent(
-        new CustomEvent("particle-theme-change", {
-          detail: { duration: transitionDuration, theme: nextTheme },
-        }),
-      );
+      window.dispatchEvent(new CustomEvent("particle-theme-change"));
       setTheme(nextTheme);
       scheduleTick();
     }
@@ -153,7 +142,7 @@ export default function ParticleThemeToggle() {
       wave.className = "theme-wave";
       wave.setAttribute("aria-hidden", "true");
       wave.inert = true;
-      wave.style.backgroundColor = getThemeBackground(nextTheme);
+      wave.style.colorScheme = nextTheme;
       const viewport = document.createElement("div");
       viewport.style.position = "absolute";
       // Match the live page's width, excluding the scrollbar.
@@ -169,6 +158,7 @@ export default function ParticleThemeToggle() {
           wave.style.setProperty(name, palette.getPropertyValue(name));
         }
       }
+      const destinationColor = palette.getPropertyValue("--color-text").trim();
       root.dataset.theme = activeTheme;
 
       const copy = document.body.cloneNode(true) as HTMLBodyElement;
@@ -219,23 +209,9 @@ export default function ParticleThemeToggle() {
       });
       const renderers = mirrors.map((mirror) => {
         const renderer = createParticleRenderer(mirror);
-        renderer?.resize(
-          window.innerWidth,
-          window.innerHeight,
-          Math.min(window.devicePixelRatio || 1, 2),
-        );
+        renderer?.resize(window.innerWidth, window.innerHeight);
         return renderer;
       });
-      const destinationColors: { accent: RGB; text: RGB } =
-        nextTheme === "dark"
-          ? {
-              accent: [216 / 255, 214 / 255, 1],
-              text: [242 / 255, 236 / 255, 227 / 255],
-            }
-          : {
-              accent: [52 / 255, 58 / 255, 165 / 255],
-              text: [36 / 255, 31 / 255, 27 / 255],
-            };
       const syncCanvases = (event: Event) => {
         const { particles, options } = (
           event as CustomEvent<{
@@ -244,7 +220,7 @@ export default function ParticleThemeToggle() {
           }>
         ).detail;
         renderers.forEach((renderer) =>
-          renderer?.draw(particles, { ...options, ...destinationColors }),
+          renderer?.draw(particles, { ...options, color: destinationColor }),
         );
       };
       window.addEventListener("particle-frame", syncCanvases);
@@ -317,7 +293,7 @@ export default function ParticleThemeToggle() {
     }
 
     function resize() {
-      pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      pixelRatio = getParticlePixelRatio();
       particleCanvas.width = Math.floor(ICON_SIZE * pixelRatio);
       particleCanvas.height = Math.floor(ICON_SIZE * pixelRatio);
       particleCanvas.style.width = `${ICON_SIZE}px`;
@@ -358,19 +334,7 @@ export default function ParticleThemeToggle() {
       );
       particleContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
-      const textColor = readThemeColor("--color-text", "#241f1b");
-      const accentColor = readThemeColor("--color-accent-strong", "#343aa5");
-      const gradient = particleContext.createLinearGradient(
-        6,
-        8,
-        ICON_SIZE - 8,
-        ICON_SIZE - 4,
-      );
-
-      gradient.addColorStop(0, accentColor);
-      gradient.addColorStop(0.48, textColor);
-      gradient.addColorStop(1, accentColor);
-      particleContext.fillStyle = gradient;
+      particleContext.fillStyle = readThemeColor("--color-text", "#241f1b");
 
       for (const particle of particles) {
         const radius = 1.05 * particle.scale;
@@ -425,11 +389,7 @@ export default function ParticleThemeToggle() {
           particle.vy = 0;
         }
 
-        if (particle.mode === "born") {
-          particle.opacity = 1;
-          particle.scale = 1;
-          particle.mode = "active";
-        } else if (particle.mode === "retiring") {
+        if (particle.mode === "retiring") {
           if (isSettled) {
             particle.opacity = 0;
             particle.scale = 0;
@@ -455,9 +415,6 @@ export default function ParticleThemeToggle() {
 
       const settledRatio =
         settlingCount === 0 ? 1 : Math.min(1, settledCount / settlingCount);
-      const needsThemeColorTransition =
-        window.performance.now() < themeColorTransitionUntil;
-
       if (settledRatio > 0.96) {
         settledFrames += 1;
       } else {
@@ -470,12 +427,7 @@ export default function ParticleThemeToggle() {
 
       draw();
 
-      if (
-        settledFrames <= 8 ||
-        hasLifecycleMotion ||
-        settledRatio < 1 ||
-        needsThemeColorTransition
-      ) {
+      if (settledFrames <= 8 || hasLifecycleMotion || settledRatio < 1) {
         scheduleTick();
       }
     }
@@ -498,7 +450,6 @@ export default function ParticleThemeToggle() {
       clearWaveListeners();
       activeWave?.remove();
       activeWave = null;
-      delete document.documentElement.dataset.themeTransitioning;
       window.cancelAnimationFrame(animationFrame);
       window.removeEventListener("resize", resize);
     };

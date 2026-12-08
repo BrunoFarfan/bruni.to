@@ -1,0 +1,64 @@
+---
+import type { PortfolioProject } from "../data/projects";
+import ExperimentPreview from "./ExperimentPreview.astro";
+import ExternalTextLink from "./ExternalTextLink.astro";
+
+interface Props {
+    headingId: string;
+    title: string;
+    projects: PortfolioProject[];
+}
+
+const { headingId, title, projects } = Astro.props;
+---
+
+<section class="home-index-section container" aria-labelledby={headingId}>
+    <h2
+        class="home-index-title particle-section-title"
+        id={headingId}
+        data-particle-title={title}
+    >
+        {title}
+    </h2>
+    <div class="home-project-list">
+        {
+            projects.map((project) => {
+                const isWork = "role" in project;
+                const preview = !isWork ? project.preview : undefined;
+
+                return (
+                    <article
+                        class:list={[
+                            "home-project",
+                            {
+                                "home-project--with-preview": preview,
+                                "home-project--brief": !isWork && !project.details,
+                            },
+                        ]}
+                    >
+                        <header class="home-project__heading">
+                            <h3>
+                                <ExternalTextLink href={project.externalUrl}>
+                                    {project.title}
+                                </ExternalTextLink>
+                            </h3>
+                            {isWork && <p class="home-project__role">{project.role}</p>}
+                        </header>
+                        <div class="home-project__body">
+                            <p class="home-project__summary">{project.summary}</p>
+                            {project.details?.map((detail) => <p>{detail}</p>)}
+                            {isWork && project.projectLink && (
+                                <p>
+                                    <ExternalTextLink href={project.projectLink.href}>
+                                        {project.projectLink.label}
+                                    </ExternalTextLink>
+                                </p>
+                            )}
+                        </div>
+                        {preview && <ExperimentPreview {...preview} />}
+                    </article>
+                );
+            })
+        }
+    </div>
+</section>

@@ -1,19 +1,14 @@
-import type { Particle } from "./particles";
-
-export type RGB = [number, number, number];
+import { getParticlePixelRatio, type Particle } from "./particles";
 
 export type ParticleDrawOptions = {
   scrollX: number;
   scrollY: number;
   baseRadius: number;
-  accent: RGB;
-  text: RGB;
-  gradientStart: { x: number; y: number };
-  gradientEnd: { x: number; y: number };
+  color: string;
 };
 
-export type ParticleRenderer = {
-  resize: (cssWidth: number, cssHeight: number, pixelRatio: number) => void;
+type ParticleRenderer = {
+  resize: (cssWidth: number, cssHeight: number) => void;
   draw: (particles: Particle[], options: ParticleDrawOptions) => void;
   dispose: () => void;
 };
@@ -28,12 +23,7 @@ attribute float aAlpha;
 uniform vec2 uResolution;
 uniform vec2 uFramebufferSize;
 uniform float uPixelRatio;
-uniform vec2 uGradientStart;
-uniform vec2 uGradientEnd;
-uniform vec3 uAccent;
-uniform vec3 uText;
 
-varying mediump vec3 vColor;
 varying mediump float vAlpha;
 varying mediump float vRadius;
 #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -51,14 +41,6 @@ void main() {
   // Leave room for the soft edge and for WebGL's point rasterization.
   gl_PointSize = ceil(vRadius * 2.0 + 2.0);
 
-  vec2 axis = uGradientEnd - uGradientStart;
-  float lengthSquared = max(dot(axis, axis), 0.0001);
-  float t = clamp(dot(aPosition - uGradientStart, axis) / lengthSquared, 0.0, 1.0);
-
-  // Mirrors the canvas gradient: accent -> text (stop 0.46) -> accent.
-  vColor = t < 0.46
-    ? mix(uAccent, uText, t / 0.46)
-    : mix(uText, uAccent, (t - 0.46) / 0.54);
   vAlpha = aAlpha;
 }
 `;
@@ -72,7 +54,7 @@ precision mediump float;
 varying mediump vec2 vCenter;
 #endif
 
-varying mediump vec3 vColor;
+uniform mediump vec3 uColor;
 varying mediump float vAlpha;
 varying mediump float vRadius;
 
@@ -85,7 +67,7 @@ void main() {
     discard;
   }
 
-  gl_FragColor = vec4(vColor, vAlpha * mask);
+  gl_FragColor = vec4(uColor, vAlpha * mask);
 }
 `;
 
@@ -160,10 +142,14 @@ export function createParticleRenderer(
   const uResolution = gl.getUniformLocation(program, "uResolution");
   const uFramebufferSize = gl.getUniformLocation(program, "uFramebufferSize");
   const uPixelRatio = gl.getUniformLocation(program, "uPixelRatio");
-  const uGradientStart = gl.getUniformLocation(program, "uGradientStart");
-  const uGradientEnd = gl.getUniformLocation(program, "uGradientEnd");
-  const uAccent = gl.getUniformLocation(program, "uAccent");
-  const uText = gl.getUniformLocation(program, "uText");
+  const uColor = gl.getUniformLocation(program, "uColor");
+  const colorSwatch = document.createElement("canvas");
+  colorSwatch.width = 1;
+  colorSwatch.height = 1;
+  const colorContext = colorSwatch.getContext("2d", {
+    willReadFrequently: true,
+  });
+  let lastColor: string | undefined;
 
   // Interleaved layout per particle: x, y, radius, alpha.
   const STRIDE = 4;
@@ -182,14 +168,12 @@ export function createParticleRenderer(
     gl.ONE_MINUS_SRC_ALPHA,
   );
 
-  function resize(
-    nextCssWidth: number,
-    nextCssHeight: number,
-    nextPixelRatio: number,
-  ) {
+  function resize(nextCssWidth: number, nextCssHeight: number) {
     cssWidth = Math.max(1, nextCssWidth);
     cssHeight = Math.max(1, nextCssHeight);
-    pixelRatio = nextPixelRatio;
+    pixelRatio = getParticlePixelRatio();
+    canvas.width = Math.floor(cssWidth * pixelRatio);
+    canvas.height = Math.floor(cssHeight * pixelRatio);
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
 
@@ -261,19 +245,14 @@ export function createParticleRenderer(
     gl.uniform2f(uResolution, cssWidth, cssHeight);
     gl.uniform2f(uFramebufferSize, canvas.width, canvas.height);
     gl.uniform1f(uPixelRatio, pixelRatio);
-    gl.uniform2f(
-      uGradientStart,
-      options.gradientStart.x,
-      options.gradientStart.y,
-    );
-    gl.uniform2f(uGradientEnd, options.gradientEnd.x, options.gradientEnd.y);
-    gl.uniform3f(
-      uAccent,
-      options.accent[0],
-      options.accent[1],
-      options.accent[2],
-    );
-    gl.uniform3f(uText, options.text[0], options.text[1], options.text[2]);
+    if (colorContext && options.color !== lastColor) {
+      // Canvas converts CSS colors, including OKLCH, into sRGB for WebGL.
+      colorContext.fillStyle = options.color;
+      colorContext.fillRect(0, 0, 1, 1);
+      const [red, green, blue] = colorContext.getImageData(0, 0, 1, 1).data;
+      gl.uniform3f(uColor, red / 255, green / 255, blue / 255);
+      lastColor = options.color;
+    }
 
     gl.drawArrays(gl.POINTS, 0, count);
   }

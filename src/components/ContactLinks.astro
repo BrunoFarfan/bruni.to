@@ -1,0 +1,25 @@
+---
+import { contactLinks } from "../data/contact";
+import ExternalTextLink from "./ExternalTextLink.astro";
+
+interface Props {
+    class: string;
+    label: string;
+}
+
+const { class: className, label } = Astro.props;
+---
+
+<div class={className} aria-label={label}>
+    {
+        contactLinks.map((link) => (
+            <ExternalTextLink
+                href={link.href}
+                ariaLabel={link.ariaLabel}
+                newTab={link.newTab}
+            >
+                {link.label}
+            </ExternalTextLink>
+        ))
+    }
+</div>

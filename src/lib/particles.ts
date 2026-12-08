@@ -3,8 +3,6 @@ export type Point = {
   y: number;
 };
 
-export type ParticleMode = "active" | "born" | "retiring";
-
 export type Particle = Point & {
   vx: number;
   vy: number;
@@ -12,29 +10,23 @@ export type Particle = Point & {
   ty: number;
   opacity: number;
   scale: number;
-  mode: ParticleMode;
+  mode: "active" | "retiring";
 };
 
-export type TextVariant = "domain" | "hero" | "section" | "icon";
-
-export type TextTargetOptions = {
+type TextTargetOptions = {
   align?: CanvasTextAlign;
   fontFamily?: string;
   fontSize?: number;
   fontWeight?: string;
   lineHeight?: number;
   spacing: number;
-  variant: TextVariant;
 };
 
-export const DEFAULT_PARTICLE_FONT_FAMILY =
+const DEFAULT_PARTICLE_FONT_FAMILY =
   'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
-export function jitterPoint(point: Point, amount: number) {
-  return {
-    x: point.x + (Math.random() - 0.5) * amount,
-    y: point.y + (Math.random() - 0.5) * amount,
-  };
+export function getParticlePixelRatio() {
+  return Math.min(window.devicePixelRatio || 1, 2);
 }
 
 function getLines(
@@ -70,44 +62,17 @@ function getAutoFontSize(
   text: string,
   width: number,
   height: number,
-  variant: TextVariant,
   fontFamily: string,
+  fontWeight: string,
 ) {
-  const maxTextWidth =
-    width * (variant === "domain" ? 0.84 : variant === "hero" ? 0.88 : 1);
-  const maxTextHeight =
-    height * (variant === "domain" ? 0.5 : variant === "hero" ? 0.66 : 1);
-  const maxFontSize = Math.min(
-    variant === "domain"
-      ? 178
-      : variant === "hero"
-        ? 118
-        : variant === "icon"
-          ? 44
-          : 112,
-    width /
-      (variant === "domain"
-        ? 3.6
-        : variant === "hero"
-          ? 6.4
-          : variant === "icon"
-            ? 1.6
-            : 5.4),
-    height *
-      (variant === "domain"
-        ? 0.38
-        : variant === "hero"
-          ? 0.24
-          : variant === "icon"
-            ? 0.82
-            : 0.86),
-  );
-  const minFontSize = variant === "domain" ? 52 : variant === "icon" ? 22 : 34;
-  let fontSize = maxFontSize;
+  const maxTextWidth = width * 0.88;
+  const maxTextHeight = height * 0.66;
+  let fontSize = Math.min(118, width / 6.4, height * 0.24);
+  const minFontSize = 34;
   let lines: string[] = [text];
 
   while (fontSize > minFontSize) {
-    context.font = `780 ${fontSize}px ${fontFamily}`;
+    context.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
     lines = getLines(context, text, maxTextWidth);
 
     const widestLine = Math.max(
@@ -152,14 +117,7 @@ export function getTextTargets(
           lines: getLines(context, text, width),
         };
       })()
-    : getAutoFontSize(
-        context,
-        text,
-        width,
-        height,
-        options.variant,
-        fontFamily,
-      );
+    : getAutoFontSize(context, text, width, height, fontFamily, fontWeight);
   const fontSize = autoText.fontSize;
   const lineHeight = options.lineHeight ?? fontSize * 0.98;
   const lines = autoText.lines;
@@ -249,7 +207,7 @@ export function getTextTargets(
   return targets;
 }
 
-export function cloneParticle(particle: Particle): Particle {
+function cloneParticle(particle: Particle): Particle {
   const angle = Math.random() * Math.PI * 2;
   const distance = 0.8 + Math.random() * 2.2;
 
@@ -266,7 +224,7 @@ export function cloneParticle(particle: Particle): Particle {
   };
 }
 
-export function shuffleParticles(particles: Particle[]) {
+function shuffleParticles(particles: Particle[]) {
   for (let index = particles.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
     [particles[index], particles[swapIndex]] = [

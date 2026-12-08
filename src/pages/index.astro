@@ -1,35 +1,15 @@
 ---
+import ContactLinks from "../components/ContactLinks.astro";
 import Layout from "../layouts/Layout.astro";
 import ParticleTitle from "../components/ParticleTitle";
-import { labProjects, workProjects } from "../data/projects";
+import ProjectSection from "../components/ProjectSection.astro";
+import { experiments, workProjects } from "../data/projects";
 
-const contactLinks = [
-    {
-        href: "mailto:info@bruni.to",
-        label: "Email",
-        ariaLabel: "Email Bruno Farfán Miquel",
-    },
-    {
-        href: "https://github.com/BrunoFarfan",
-        label: "GitHub",
-        ariaLabel: "Open GitHub in a new tab",
-    },
-    {
-        href: "https://www.linkedin.com/in/bruno-farfan-miquel",
-        label: "LinkedIn",
-        ariaLabel: "Open LinkedIn in a new tab",
-    },
-    {
-        href: "/bruno-farfan-cv.pdf",
-        label: "CV",
-        ariaLabel: "Open Bruno Farfán's CV in a new tab",
-    },
-];
 ---
 
 <Layout
-    title="Bruno Farfán | Software & AI Engineer"
-    description="Software engineer and data scientist building production AI automation, web scraping systems, and document intelligence tools."
+    title="Bruno Farfán | Product Engineer"
+    description="Product engineer at Bip Bop Labs building Revi, an AI platform for construction permit applications and municipal review in Chile."
 >
     <script is:inline>
         try {
@@ -52,186 +32,17 @@ const contactLinks = [
                 titleId="home-title"
             />
             <div class="home-hero__body">
-                <h2 id="intro-title" class="home-hero__headline">
-                    AI that ships
-                </h2>
                 <p class="home-hero__lead">
-                    Data scientist and software engineer. I build AI automation,
-                    scraping systems, and document tools that survive real
-                    users.
+                    I’m a product engineer. I build software that takes
+                    repetitive work off people’s hands.
                 </p>
-                <div class="home-hero__links" aria-label="Primary links">
-                    {
-                        contactLinks.map((link) => (
-                            <a
-                                class="external-text-link"
-                                href={link.href}
-                                target={
-                                    link.href.startsWith("mailto:")
-                                        ? undefined
-                                        : "_blank"
-                                }
-                                rel={
-                                    link.href.startsWith("mailto:")
-                                        ? undefined
-                                        : "noopener noreferrer"
-                                }
-                                aria-label={link.ariaLabel}
-                            >
-                                <span>{link.label}</span>
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    aria-hidden="true"
-                                    focusable="false"
-                                >
-                                    <path d="M7 17 17 7" />
-                                    <path d="M9 7h8v8" />
-                                </svg>
-                            </a>
-                        ))
-                    }
-                </div>
+                <ContactLinks class="home-hero__links" label="Primary links" />
             </div>
         </div>
     </section>
 
     <div class="home-content">
-        <section class="home-index-section" aria-labelledby="work-title">
-            <div class="container">
-                <div class="home-section-heading">
-                    <h2
-                        id="work-title"
-                        class="particle-section-title"
-                        data-particle-title="Work"
-                    >
-                        Work
-                    </h2>
-                </div>
-
-                <div class="home-project-list">
-                    {
-                        workProjects.map((project, index) => (
-                            <article class="home-project">
-                                <div class="home-project__main">
-                                    <span class="home-project__number">
-                                        {String(index + 1).padStart(2, "0")}
-                                    </span>
-                                    <span class="home-project__content">
-                                        <span class="home-project__meta">
-                                            {project.status}
-                                        </span>
-                                        <a
-                                            class="page-title-link home-project__title-link"
-                                            href={project.externalUrl}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            aria-label={project.externalLabel}
-                                        >
-                                            <span>{project.title}</span>
-                                            <svg
-                                                viewBox="0 0 24 24"
-                                                aria-hidden="true"
-                                                focusable="false"
-                                            >
-                                                <path d="M7 17 17 7" />
-                                                <path d="M9 7h8v8" />
-                                            </svg>
-                                        </a>
-                                        <span class="home-project__summary">
-                                            {project.summary}
-                                        </span>
-                                        <span class="home-project__detail-heading">
-                                            {project.detailHeading}
-                                        </span>
-                                        <span class="home-project__details">
-                                            {project.details.map((detail) => (
-                                                <p>{detail}</p>
-                                            ))}
-                                        </span>
-                                    </span>
-                                </div>
-                                <ul
-                                    class="tag-list home-project__tags"
-                                    aria-label={`${project.title} topics`}
-                                >
-                                    {project.tags.map((tag) => (
-                                        <li class="tag-list__item">{tag}</li>
-                                    ))}
-                                </ul>
-                            </article>
-                        ))
-                    }
-                </div>
-            </div>
-        </section>
-
-        <section class="home-index-section" aria-labelledby="lab-title">
-            <div class="container">
-                <div class="home-section-heading">
-                    <h2
-                        id="lab-title"
-                        class="particle-section-title"
-                        data-particle-title="Experiments"
-                    >
-                        Experiments
-                    </h2>
-                </div>
-
-                <div class="home-project-list">
-                    {
-                        labProjects.map((project, index) => (
-                            <article class="home-project">
-                                <div class="home-project__main">
-                                    <span class="home-project__number">
-                                        {String(index + 1).padStart(2, "0")}
-                                    </span>
-                                    <span class="home-project__content">
-                                        <span class="home-project__meta">
-                                            {project.status}
-                                        </span>
-                                        <a
-                                            class="page-title-link home-project__title-link"
-                                            href={project.externalUrl}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            aria-label={project.externalLabel}
-                                        >
-                                            <span>{project.title}</span>
-                                            <svg
-                                                viewBox="0 0 24 24"
-                                                aria-hidden="true"
-                                                focusable="false"
-                                            >
-                                                <path d="M7 17 17 7" />
-                                                <path d="M9 7h8v8" />
-                                            </svg>
-                                        </a>
-                                        <span class="home-project__summary">
-                                            {project.summary}
-                                        </span>
-                                        <span class="home-project__detail-heading">
-                                            {project.detailHeading}
-                                        </span>
-                                        <span class="home-project__details">
-                                            {project.details.map((detail) => (
-                                                <p>{detail}</p>
-                                            ))}
-                                        </span>
-                                    </span>
-                                </div>
-                                <ul
-                                    class="tag-list home-project__tags"
-                                    aria-label={`${project.title} topics`}
-                                >
-                                    {project.tags.map((tag) => (
-                                        <li class="tag-list__item">{tag}</li>
-                                    ))}
-                                </ul>
-                            </article>
-                        ))
-                    }
-                </div>
-            </div>
-        </section>
+        <ProjectSection headingId="work-title" title="Work" projects={workProjects} />
+        <ProjectSection headingId="lab-title" title="Experiments" projects={experiments} />
     </div>
 </Layout>

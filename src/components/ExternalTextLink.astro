@@ -1,0 +1,23 @@
+---
+interface Props {
+    href: string;
+    ariaLabel?: string;
+    newTab?: boolean;
+}
+
+const { href, ariaLabel, newTab = href.startsWith("http") } = Astro.props;
+---
+
+<a
+    class="external-text-link"
+    href={href}
+    target={newTab ? "_blank" : undefined}
+    rel={newTab ? "noopener noreferrer" : undefined}
+    aria-label={ariaLabel}
+>
+    <span><slot /></span>
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M7 17 17 7" />
+        <path d="M9 7h8v8" />
+    </svg>
+</a>

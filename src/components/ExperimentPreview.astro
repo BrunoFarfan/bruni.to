@@ -1,0 +1,67 @@
+---
+import type { PreviewMedia } from "../data/projects";
+
+interface Props extends PreviewMedia {
+    alt: string;
+    mobile?: PreviewMedia;
+}
+
+const { gif, poster, alt, width, height, mobile } = Astro.props;
+---
+
+<picture
+    class:list={["home-project__preview", { "home-project__preview--responsive": mobile }]}
+    data-experiment-preview
+>
+    {mobile && (
+        <>
+            <source
+                media="(max-width: 720px) and (prefers-reduced-motion: no-preference)"
+                srcset={mobile.poster}
+                data-gif={mobile.gif}
+                width={mobile.width}
+                height={mobile.height}
+            />
+            <source
+                media="(max-width: 720px)"
+                srcset={mobile.poster}
+                width={mobile.width}
+                height={mobile.height}
+            />
+        </>
+    )}
+    <source
+        media="(prefers-reduced-motion: no-preference)"
+        srcset={poster}
+        data-gif={gif}
+    />
+    <img
+        src={poster}
+        alt={alt}
+        width={width}
+        height={height}
+        loading="lazy"
+        decoding="async"
+    />
+</picture>
+
+<script>
+    const visibility = 0.6;
+    const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (entry.intersectionRatio < visibility) {
+                continue;
+            }
+
+            for (const source of entry.target.querySelectorAll<HTMLSourceElement>("source[data-gif]")) {
+                source.srcset = source.dataset.gif ?? source.srcset;
+            }
+
+            observer.unobserve(entry.target);
+        }
+    }, { threshold: visibility });
+
+    for (const preview of document.querySelectorAll("[data-experiment-preview]")) {
+        observer.observe(preview);
+    }
+</script>
