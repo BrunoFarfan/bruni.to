@@ -292,7 +292,6 @@ export function reconcileParticlesToTargets(
 
     if (particle.mode === "retiring") {
       particle.mode = "active";
-      particle.opacity = 1;
       particle.scale = 1;
     }
   });

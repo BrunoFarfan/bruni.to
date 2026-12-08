@@ -29,6 +29,7 @@ type InteractionHintPattern = "sweep" | "orbit";
 
 const SETTLE_DISTANCE = 0.75;
 const SETTLE_SPEED = 0.08;
+const TITLE_ENTRY_INSET = 12;
 const POINTER_REPULSION_RADIUS = 86;
 const POINTER_REPULSION_FORCE = 3.8;
 // Wall-clock pacing keeps hover interaction from blocking the loading sequence.
@@ -132,12 +133,15 @@ export default function ParticleTitle({
     let animationFrame = 0;
     let width = 1;
     let height = 1;
-    const getDotSpacing = () => (width < 520 ? 2.4 : 3.2);
+    const getDotSpacing = () => (width <= 720 ? 1.9 : 3.2);
     let particles: Particle[] = [];
     let domainTargets: Point[] = [];
     let heroTargets: Point[] = [];
     let activePageTitle = particleHost;
     let isPageTitleSettled = false;
+    let isChangingPageTitle = false;
+    let refreshPageTargets = false;
+    let lastFrameScrollY = window.scrollY;
     let state: MotionState = "forming-domain";
     let heroMorphTimer = 0;
     let pageRevealTimer = 0;
@@ -246,68 +250,62 @@ export default function ParticleTitle({
     }
 
     function choosePageTitle() {
-      const activationLine = width < 560 ? height * 0.72 : height;
-      let nextTitle = activePageTitle;
-      let nextTop = Number.NEGATIVE_INFINITY;
+      let nextTitle: HTMLElement | undefined;
+      let nearestDistance = Number.POSITIVE_INFINITY;
+      const focusY = height * 0.52;
 
       for (const element of pageTitleElements) {
         const { top, bottom } = element.getBoundingClientRect();
+        const center = (top + bottom) / 2;
+        const distance = Math.abs(center - focusY);
 
-        if (
-          bottom > 0 &&
-          top < height &&
-          top <= activationLine &&
-          top >= nextTop
-        ) {
+        if (center > 0 && center < height && distance < nearestDistance) {
           nextTitle = element;
-          nextTop = top;
+          nearestDistance = distance;
         }
       }
 
       return nextTitle;
     }
 
-    function moveOffscreenParticlesToViewportEdges() {
-      const scroll = getScrollOffset();
-      const left = scroll.x;
-      const top = scroll.y;
-      const right = scroll.x + width;
-      const bottom = scroll.y + height;
-      const edgeInset = 2;
-
+    function bringParticlesToViewport(scrollY: number) {
+      let top = Number.POSITIVE_INFINITY;
+      let bottom = Number.NEGATIVE_INFINITY;
       for (const particle of particles) {
-        if (
-          particle.x >= left &&
-          particle.x <= right &&
-          particle.y >= top &&
-          particle.y <= bottom
-        ) {
-          continue;
-        }
+        top = Math.min(top, particle.y);
+        bottom = Math.max(bottom, particle.y);
+      }
 
-        particle.x = Math.min(
-          Math.max(particle.x, left + edgeInset),
-          right - edgeInset,
-        );
-        particle.y = Math.min(
-          Math.max(particle.y, top + edgeInset),
-          bottom - edgeInset,
-        );
-        particle.vx = 0;
-        particle.vy = 0;
+      // Bring the cloud in as a group so its shape survives an offscreen jump.
+      const viewportBottom = scrollY + height;
+      if (bottom < scrollY) {
+        shiftParticlesY(scrollY - bottom + TITLE_ENTRY_INSET);
+      } else if (top > viewportBottom) {
+        shiftParticlesY(viewportBottom - top - TITLE_ENTRY_INSET);
       }
     }
 
-    function retargetToPageTitle({ force = false } = {}) {
-      if (state !== "page-ready") {
-        return;
+    function shiftParticlesY(offset: number) {
+      for (const particle of particles) {
+        particle.y += offset;
+      }
+    }
+
+    function updatePageTitle(scrollY: number, scrollDelta: number) {
+      const visibleTitle = choosePageTitle();
+      const nextTitle = visibleTitle ?? activePageTitle;
+      const titleChanged = nextTitle !== activePageTitle;
+
+      // Keep the in-flight cloud in viewport space through scroll reversals.
+      // Its destination stays anchored to the heading in document space.
+      if (isChangingPageTitle && visibleTitle && scrollDelta !== 0) {
+        shiftParticlesY(scrollDelta);
       }
 
-      const nextTitle = choosePageTitle();
-
-      if (nextTitle === activePageTitle && !force) {
+      if (!titleChanged && !refreshPageTargets) {
         return;
       }
+      refreshPageTargets = false;
 
       const targets =
         nextTitle === particleHost
@@ -319,21 +317,18 @@ export default function ParticleTitle({
       }
 
       activePageTitle = nextTitle;
-      isPageTitleSettled = force;
+      isPageTitleSettled = false;
       settledFrames = 0;
       stopInteractionHint();
 
-      if (!force) {
-        moveOffscreenParticlesToViewportEdges();
+      if (titleChanged) {
+        bringParticlesToViewport(scrollY);
+        isChangingPageTitle = true;
       }
 
-      reconcileParticlesToTargets(particles, targets, { force, shuffle: true });
-
-      if (force) {
-        scheduleInteractionHint();
-      }
-
-      scheduleTick();
+      reconcileParticlesToTargets(particles, targets, {
+        shuffle: titleChanged,
+      });
     }
 
     function lockPageTitle() {
@@ -347,6 +342,7 @@ export default function ParticleTitle({
 
       lockParticlesToTargets(particles);
       isPageTitleSettled = true;
+      isChangingPageTitle = false;
       scheduleInteractionHint();
     }
 
@@ -590,7 +586,7 @@ export default function ParticleTitle({
       isPageTitleSettled = false;
       settledFrames = 0;
       document.documentElement.dataset.homeReveal = "ready";
-      retargetToPageTitle();
+      refreshPageTargets = true;
       scheduleTick();
     }
 
@@ -602,12 +598,7 @@ export default function ParticleTitle({
         startHeroMorph();
       }
 
-      retargetToPageTitle();
-
-      if (state === "page-ready" && isPageTitleSettled) {
-        draw();
-        scheduleInteractionHint();
-      }
+      scheduleTick();
     }
 
     function syncPointerWithScroll() {
@@ -760,7 +751,8 @@ export default function ParticleTitle({
       targetCache.clear();
 
       if (activePageTitle !== particleHost) {
-        retargetToPageTitle({ force: true });
+        refreshPageTargets = true;
+        scheduleTick();
       }
     }
 
@@ -813,7 +805,8 @@ export default function ParticleTitle({
       }
 
       if (state === "page-ready") {
-        retargetToPageTitle({ force: true });
+        refreshPageTargets = true;
+        scheduleTick();
         return;
       }
 
@@ -859,12 +852,31 @@ export default function ParticleTitle({
         return;
       }
 
+      const scrollY = window.scrollY;
+      const scrollDelta = scrollY - lastFrameScrollY;
+      lastFrameScrollY = scrollY;
+
+      if (state === "page-ready" && (scrollDelta !== 0 || refreshPageTargets)) {
+        updatePageTitle(scrollY, scrollDelta);
+        if (isPageTitleSettled) {
+          scheduleInteractionHint();
+        }
+      }
+
       let settledCount = 0;
       let settlingCount = 0;
       let hasLifecycleMotion = false;
       let hasPointerMotion = false;
-      const spring = state === "forming-domain" ? 0.014 : 0.018;
-      const damping = state === "forming-domain" ? 0.878 : 0.865;
+      const spring = isChangingPageTitle
+        ? 0.032
+        : state === "forming-domain"
+          ? 0.014
+          : 0.018;
+      const damping = isChangingPageTitle
+        ? 0.76
+        : state === "forming-domain"
+          ? 0.878
+          : 0.865;
       const repulsionRadius = getRepulsionRadius();
       let repulsionPointer: { active: boolean; x: number; y: number } = pointer;
 
@@ -953,16 +965,20 @@ export default function ParticleTitle({
             particle.opacity = 0;
             particle.scale = 0;
           } else {
+            if (isChangingPageTitle) {
+              particle.opacity *= 0.88;
+            }
             hasLifecycleMotion = true;
           }
-        }
-
-        if (particle.mode !== "retiring") {
+        } else {
           settlingCount += 1;
-        }
-
-        if (isSettled && particle.mode !== "retiring") {
-          settledCount += 1;
+          if (isSettled) {
+            settledCount += 1;
+          }
+          if (particle.opacity < 1) {
+            particle.opacity = Math.min(1, particle.opacity + 0.15);
+            hasLifecycleMotion = true;
+          }
         }
       }
 
