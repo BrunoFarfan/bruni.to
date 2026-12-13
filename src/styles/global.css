@@ -520,7 +520,7 @@ html[data-particle-page="enhanced"] .particle-section-title {
 
 .home-project__body {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.25rem;
   max-width: 64ch;
   color: var(--color-muted);
   line-height: 1.55;
@@ -530,6 +530,74 @@ html[data-particle-page="enhanced"] .particle-section-title {
   color: var(--color-text);
   font-size: clamp(1rem, 1.6vw, 1.25rem);
   line-height: 1.5;
+}
+
+.home-project__details > summary {
+  display: flex;
+  width: fit-content;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.35rem;
+  list-style: none;
+  color: var(--color-accent);
+  cursor: pointer;
+  font: 500 0.8125rem / 1.5 var(--font-mono);
+  text-underline-offset: 0.22em;
+  -webkit-tap-highlight-color: color-mix(
+    in srgb,
+    var(--color-accent) 20%,
+    transparent
+  );
+}
+
+.home-project__details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.home-project__details > summary:is(:hover, :focus-visible) {
+  color: var(--color-accent-strong);
+  text-decoration: underline;
+}
+
+.home-project__details > summary svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 160ms ease;
+}
+
+.home-project__details[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.home-project__details[open] .home-project__details-show,
+.home-project__details:not([open]) .home-project__details-hide {
+  display: none;
+}
+
+.home-project__details-copy {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-project__details::details-content {
+    display: grid;
+    grid-template-rows: minmax(0, 0fr);
+    overflow: clip;
+    transition:
+      grid-template-rows 240ms ease-in-out,
+      content-visibility 240ms allow-discrete;
+  }
+
+  .home-project__details[open]::details-content {
+    grid-template-rows: minmax(0, 1fr);
+  }
 }
 
 .home-project--with-preview {
@@ -801,6 +869,10 @@ html[data-particle-page="enhanced"] .particle-section-title {
 
   .home-project {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-project__details > summary {
+    min-height: 2.75rem;
   }
 
   .home-project--with-preview {

@@ -1,13 +1,12 @@
 type Project = {
   title: string;
   externalUrl: string;
-  summary: string;
+  summary: string | (string | { text: string; href: string })[];
   details?: string[];
 };
 
 type WorkProject = Project & {
   role: string;
-  projectLink?: { href: string; label: string };
 };
 
 export type PreviewMedia = {
@@ -31,17 +30,14 @@ export const workProjects: WorkProject[] = [
     title: "Bip Bop Labs",
     externalUrl: "https://bipbop.cl/",
     role: "Product engineer",
-    summary:
-      "I work full-time on Revi, the Cámara Chilena de la Construcción’s AI platform for construction permits in Chile.",
+    summary: [
+      { text: "Revi", href: "https://app.ia-revi.cl/" },
+      " is the Cámara Chilena de la Construcción’s AI platform for construction permits in Chile. Bip Bop Labs builds software alongside client teams, from discovery through day-to-day operation.",
+    ],
     details: [
-      "At Bip Bop Labs, we work alongside our clients’ teams from discovery through day-to-day operation.",
       "On Revi, Clara helps applicants check their paperwork before they submit it. Norman helps municipal building officials review applications and draft feedback.",
       "Celeste supports Chile’s Dirección General de Aguas. It helps analysts review permit applications, identify missing documents, and prepare technical reports.",
     ],
-    projectLink: {
-      href: "https://app.ia-revi.cl/",
-      label: "Visit Revi",
-    },
   },
   {
     title: "Becuadro",

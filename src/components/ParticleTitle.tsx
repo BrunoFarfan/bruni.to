@@ -586,8 +586,7 @@ export default function ParticleTitle({
       isPageTitleSettled = false;
       settledFrames = 0;
       document.documentElement.dataset.homeReveal = "ready";
-      refreshPageTargets = true;
-      scheduleTick();
+      schedulePageTargetRefresh();
     }
 
     function handleScroll() {
@@ -751,9 +750,13 @@ export default function ParticleTitle({
       targetCache.clear();
 
       if (activePageTitle !== particleHost) {
-        refreshPageTargets = true;
-        scheduleTick();
+        schedulePageTargetRefresh();
       }
+    }
+
+    function schedulePageTargetRefresh() {
+      refreshPageTargets = true;
+      scheduleTick();
     }
 
     function resize() {
@@ -805,8 +808,7 @@ export default function ParticleTitle({
       }
 
       if (state === "page-ready") {
-        refreshPageTargets = true;
-        scheduleTick();
+        schedulePageTargetRefresh();
         return;
       }
 
@@ -1060,6 +1062,10 @@ export default function ParticleTitle({
     window.addEventListener("blur", clearPointer);
     window.addEventListener("particle-theme-change", handleThemeChange);
     document.fonts.addEventListener("loadingdone", refreshSectionFontTargets);
+    const sectionResizeObserver = new ResizeObserver(schedulePageTargetRefresh);
+    document.querySelectorAll(".home-index-section").forEach((section) => {
+      sectionResizeObserver.observe(section);
+    });
 
     return () => {
       window.cancelAnimationFrame(animationFrame);
@@ -1086,6 +1092,7 @@ export default function ParticleTitle({
         "loadingdone",
         refreshSectionFontTargets,
       );
+      sectionResizeObserver.disconnect();
       particleRenderer.dispose();
     };
   }, [heroText, introText, morphSteps]);

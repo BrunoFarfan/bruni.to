@@ -29,7 +29,8 @@ Plain CSS custom properties supply the palette to the page and the theme wave. T
 
 - Use a 4 px spacing base. Keep a project name and its role close, then leave more room between projects and sections.
 - In Work, place the name and role on the left and the contribution on the right. Keep the contribution and technical details in the same column. Stack the projects on small screens and justify the intro and project paragraphs.
-- Use the same project title size and column layout for all four experiments. Each title links to its project. Mass Effect and Songuess include gameplay GIFs and full descriptions. MIKE and OGAI stay brief and use the muted summary color.
+- Keep project summaries, direct links, and gameplay previews visible. Reveal longer explanations in place with a flat copper "View details" control. Keep entries with only a summary free of disclosure controls.
+- Use the same project title size and column layout for all four experiments. Each title links to its project. Mass Effect and Songuess include gameplay GIFs. MIKE and OGAI stay brief and use the muted summary color.
 - Put gameplay previews below the project titles on desktop. Center them after the descriptions on mobile. Use the same Mass Effect recording at both sizes. Use the Songuess mobile recording at widths up to 720 px. Each preview starts when it comes into view. With reduced motion, display the static poster.
 - External links share the same arrow, which moves up and right on hover or keyboard focus. Keep visible focus outlines and honor reduced motion for the arrows, particles, and theme wave.
 - Use meaningful headings and alt text for gameplay previews. Work and Experiments share the same link underlines and arrow motion on hover and keyboard focus.

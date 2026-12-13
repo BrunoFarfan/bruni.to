@@ -25,6 +25,7 @@ const { headingId, title, projects } = Astro.props;
             projects.map((project) => {
                 const isWork = "role" in project;
                 const preview = !isWork ? project.preview : undefined;
+                const hasDetails = Boolean(project.details?.length);
 
                 return (
                     <article
@@ -32,7 +33,7 @@ const { headingId, title, projects } = Astro.props;
                             "home-project",
                             {
                                 "home-project--with-preview": preview,
-                                "home-project--brief": !isWork && !project.details,
+                                "home-project--brief": !isWork && !hasDetails,
                             },
                         ]}
                     >
@@ -45,14 +46,30 @@ const { headingId, title, projects } = Astro.props;
                             {isWork && <p class="home-project__role">{project.role}</p>}
                         </header>
                         <div class="home-project__body">
-                            <p class="home-project__summary">{project.summary}</p>
-                            {project.details?.map((detail) => <p>{detail}</p>)}
-                            {isWork && project.projectLink && (
-                                <p>
-                                    <ExternalTextLink href={project.projectLink.href}>
-                                        {project.projectLink.label}
-                                    </ExternalTextLink>
-                                </p>
+                            <p class="home-project__summary">
+                                {typeof project.summary === "string"
+                                    ? project.summary
+                                    : project.summary.map((part) =>
+                                          typeof part === "string" ? (
+                                              part
+                                          ) : (
+                                              <ExternalTextLink href={part.href}>{part.text}</ExternalTextLink>
+                                          ),
+                                      )}
+                            </p>
+                            {hasDetails && (
+                                <details class="home-project__details" name="portfolio-project-details">
+                                    <summary>
+                                        <span class="home-project__details-show">View details</span>
+                                        <span class="home-project__details-hide">Hide details</span>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                            <path d="m6 9 6 6 6-6" />
+                                        </svg>
+                                    </summary>
+                                    <div class="home-project__details-copy">
+                                        {project.details?.map((detail) => <p>{detail}</p>)}
+                                    </div>
+                                </details>
                             )}
                         </div>
                         {preview && <ExperimentPreview {...preview} />}
