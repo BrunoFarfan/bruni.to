@@ -32,7 +32,7 @@ export const workProjects: WorkProject[] = [
     role: "Product engineer",
     summary: [
       { text: "Revi", href: "https://app.ia-revi.cl/" },
-      " is the Cámara Chilena de la Construcción’s AI platform for construction permits in Chile. Bip Bop Labs builds software alongside client teams, from discovery through day-to-day operation.",
+      " is the Cámara Chilena de la Construcción’s AI platform for construction permits in Chile. Bip Bop Labs designs, builds, and runs the software with the Cámara’s team.",
     ],
     details: [
       "On Revi, Clara helps applicants check their paperwork before they submit it. Norman helps municipal building officials review applications and draft feedback.",
