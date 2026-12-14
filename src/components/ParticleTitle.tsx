@@ -319,7 +319,6 @@ export default function ParticleTitle({
       activePageTitle = nextTitle;
       isPageTitleSettled = false;
       settledFrames = 0;
-      stopInteractionHint();
 
       if (titleChanged) {
         bringParticlesToViewport(scrollY);
@@ -329,6 +328,10 @@ export default function ParticleTitle({
       reconcileParticlesToTargets(particles, targets, {
         shuffle: titleChanged,
       });
+
+      if (interactionHint.active) {
+        updateInteractionHintPath(interactionHint.pattern);
+      }
     }
 
     function lockPageTitle() {
@@ -447,32 +450,15 @@ export default function ParticleTitle({
       cancelInteractionHint();
     }
 
-    function startInteractionHint() {
-      interactionHintTimer = 0;
-
-      if (
-        interactionHint.active ||
-        interactionHint.canceled ||
-        !interactionHint.nextPattern ||
-        state !== "page-ready" ||
-        !isPageTitleSettled
-      ) {
-        return;
-      }
-
+    function updateInteractionHintPath(pattern: InteractionHintPattern) {
       const bounds = getActiveParticleTargetBounds();
 
       if (!bounds) {
-        return;
+        return false;
       }
 
       const padding = width < 520 ? 34 : 46;
       const textWidth = Math.max(1, bounds.right - bounds.left);
-      const pattern = interactionHint.nextPattern;
-
-      interactionHint.active = true;
-      interactionHint.pattern = pattern;
-      interactionHint.startedAt = window.performance.now();
 
       if (pattern === "sweep") {
         interactionHint.startX = bounds.left - padding;
@@ -487,6 +473,27 @@ export default function ParticleTitle({
         interactionHint.y = interactionHint.centerY;
       }
 
+      return true;
+    }
+
+    function startInteractionHint() {
+      interactionHintTimer = 0;
+      const pattern = interactionHint.nextPattern;
+
+      if (
+        interactionHint.active ||
+        interactionHint.canceled ||
+        !pattern ||
+        state !== "page-ready" ||
+        !isPageTitleSettled ||
+        !updateInteractionHintPath(pattern)
+      ) {
+        return;
+      }
+
+      interactionHint.active = true;
+      interactionHint.pattern = pattern;
+      interactionHint.startedAt = window.performance.now();
       scheduleTick();
     }
 
@@ -590,7 +597,6 @@ export default function ParticleTitle({
     }
 
     function handleScroll() {
-      stopInteractionHint();
       syncPointerWithScroll();
 
       if (state === "forming-domain" || state === "domain-settled") {
