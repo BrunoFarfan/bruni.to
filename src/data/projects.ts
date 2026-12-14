@@ -83,7 +83,6 @@ export const experiments: Experiment[] = [
       "Explore the Solar System in three dimensions, move between planets and moons, and follow rotating surfaces from a ground-level perspective.",
       "Add bodies or choose scenarios to explore binary stars, unstable orbits, and planetary impacts under Newtonian gravity.",
       "Pause, speed up time, or rewind recorded history to revisit how a system evolves and try a different starting point.",
-      "Built with JavaScript and Canvas, with no runtime dependencies and numerical tests for orbital stability, momentum, and collisions.",
     ],
     preview: {
       gif: "/mass-effect.gif",
@@ -96,12 +95,10 @@ export const experiments: Experiment[] = [
   {
     title: "Songuess",
     externalUrl: "https://songuess.bruni.to",
-    summary:
-      "A six-clue music guessing game built with Astro and Python around progressively longer song previews.",
+    summary: "A music guessing game with progressively longer song previews.",
     details: [
-      "Each round begins with a one-second glimpse of a song. A wrong guess or skip reveals a little more, turning familiar music into a six-step test of memory and instinct.",
+      "Each round starts with one second of a song. A wrong guess or skip reveals a longer clip.",
       "Players can jump into a broad mix or shape each session around the music they want to explore.",
-      "Each round selects a song from a prebuilt catalog, applies the player's filters, and plays its preview link in six progressively longer segments.",
       "A growing catalog keeps the experience varied while recent rounds and personal statistics make it easy to follow progress over time.",
     ],
     preview: {
